@@ -21,6 +21,7 @@
         #container {
             display: flex;
             height: 100vh;
+            position: relative;
         }
 
         #sidebar {
@@ -30,6 +31,72 @@
             overflow-y: auto;
             box-shadow: 2px 0 10px rgba(0,0,0,0.1);
             z-index: 1000;
+            transition: transform 0.3s ease;
+        }
+
+        /* Mobile: sidebar hidden by default */
+        @media (max-width: 768px) {
+            #sidebar {
+                position: fixed;
+                left: 0;
+                top: 0;
+                height: 100vh;
+                transform: translateX(-100%);
+            }
+
+            #sidebar.open {
+                transform: translateX(0);
+            }
+
+            #map {
+                width: 100% !important;
+            }
+        }
+
+        /* Hamburger button */
+        #hamburger-btn {
+            position: fixed;
+            top: 15px;
+            left: 15px;
+            z-index: 1001;
+            background: #34495e;
+            border: 2px solid #2c3e50;
+            border-radius: 4px;
+            color: white;
+            font-size: 20px;
+            padding: 8px 12px;
+            cursor: pointer;
+            display: none; /* Hidden on desktop */
+            box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+            transition: background 0.2s ease;
+        }
+
+        #hamburger-btn:hover {
+            background: #3d566e;
+        }
+
+        @media (max-width: 768px) {
+            #hamburger-btn {
+                display: block;
+            }
+        }
+
+        /* Overlay for mobile when sidebar is open */
+        #sidebar-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            z-index: 999;
+        }
+
+        @media (max-width: 768px) {
+            #sidebar-overlay.open {
+                display: block;
+            }
         }
 
         #sidebar-header {
@@ -335,6 +402,8 @@
     </style>
 </head>
 <body>
+    <button id="hamburger-btn" onclick="toggleSidebar()" title="Toggle sidebar">☰</button>
+    <div id="sidebar-overlay" onclick="toggleSidebar()"></div>
     <div id="container">
         <div id="sidebar">
             <div id="sidebar-header">
@@ -396,6 +465,24 @@
         let currentSort = null;  // Current sort order (null initially to allow first sort)
         let searchTerm = '';  // Current search term
         let selectedCountries = new Set();  // Set of selected country codes
+
+        // Toggle sidebar on mobile
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            const overlay = document.getElementById('sidebar-overlay');
+            sidebar.classList.toggle('open');
+            overlay.classList.toggle('open');
+        }
+
+        // Close sidebar on mobile (helper function)
+        function closeSidebarOnMobile() {
+            if (window.innerWidth <= 768) {
+                const sidebar = document.getElementById('sidebar');
+                const overlay = document.getElementById('sidebar-overlay');
+                sidebar.classList.remove('open');
+                overlay.classList.remove('open');
+            }
+        }
         let sortDirections = {
             'name': 'asc',      // A-Z by default
             'distance': 'desc', // High to low by default
@@ -924,6 +1011,9 @@
 
             // Set new selected route
             selectedRoute = filename;
+            
+            // Close sidebar on mobile when route is selected
+            closeSidebarOnMobile();
             
             const routeItem = document.querySelector(`[data-filename="${filename}"]`);
             if (routeItem) {
