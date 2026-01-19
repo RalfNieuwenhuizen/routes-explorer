@@ -1,0 +1,14 @@
+services:
+  routes-explorer:
+    build: .
+    ports:
+      - "5002:5000"
+    volumes:
+      - /Users/ralfnieuwenhuizen/Library/CloudStorage/Dropbox/Routes:/routes:ro  # Mount routes folder (read-only)
+      - routes-data:/data     # Persistent storage for SQLite cache
+    environment:
+      - ROUTES_FOLDER=/routes
+    restart: unless-stopped
+
+volumes:
+  routes-data:

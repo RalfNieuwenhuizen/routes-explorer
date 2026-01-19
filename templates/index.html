@@ -1,0 +1,1001 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Routes Explorer</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        #container {
+            display: flex;
+            height: 100vh;
+        }
+
+        #sidebar {
+            width: 300px;
+            background: #2c3e50;
+            color: white;
+            overflow-y: auto;
+            box-shadow: 2px 0 10px rgba(0,0,0,0.1);
+            z-index: 1000;
+        }
+
+        #sidebar-header {
+            padding: 20px;
+            background: #34495e;
+            border-bottom: 2px solid #1a252f;
+        }
+
+        #sidebar-header h1 {
+            font-size: 24px;
+            margin-bottom: 5px;
+        }
+
+        #sidebar-header p {
+            font-size: 12px;
+            color: #bdc3c7;
+        }
+
+        #sort-buttons {
+            display: flex;
+            gap: 5px;
+            margin-top: 10px;
+            flex-wrap: wrap;
+        }
+
+        .sort-btn {
+            flex: 1;
+            padding: 6px 10px;
+            background: #34495e;
+            border: 1px solid #2c3e50;
+            border-radius: 4px;
+            color: #ecf0f1;
+            cursor: pointer;
+            font-size: 11px;
+            transition: all 0.2s ease;
+            text-align: center;
+        }
+
+        .sort-btn:hover {
+            background: #3498db;
+            border-color: #2980b9;
+        }
+
+        .sort-btn.active {
+            background: #27ae60;
+            border-color: #229954;
+            font-weight: 600;
+        }
+
+        #routes-list {
+            padding: 10px;
+        }
+
+        #country-filter-container {
+            margin-top: 10px;
+            display: none;  /* Hidden by default */
+        }
+
+        #country-filter-container.visible {
+            display: block;
+        }
+
+        #country-filter {
+            max-height: 150px;
+            overflow-y: auto;
+            background: #34495e;
+            border: 1px solid #2c3e50;
+            border-radius: 4px;
+            padding: 5px;
+        }
+
+        #country-filter label {
+            display: flex;
+            align-items: center;
+            padding: 4px 2px;
+            cursor: pointer;
+            font-size: 11px;
+            color: #ecf0f1;
+            user-select: none;
+            transition: background 0.2s ease;
+        }
+
+        #country-filter label:hover {
+            background: #3d566e;
+            border-radius: 2px;
+        }
+
+        #country-filter input[type="checkbox"] {
+            margin-right: 6px;
+            cursor: pointer;
+        }
+
+        .route-item {
+            padding: 15px;
+            margin: 5px 0;
+            background: #34495e;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            border-left: 3px solid transparent;
+        }
+
+        .route-item:hover {
+            background: #3498db;
+            border-left-color: #2980b9;
+            transform: translateX(5px);
+        }
+
+        .route-item.highlighted {
+            background: #e74c3c;
+            border-left-color: #c0392b;
+        }
+
+        .route-item.selected {
+            background: #27ae60;
+            border-left-color: #229954;
+            box-shadow: 0 2px 8px rgba(39, 174, 96, 0.4);
+        }
+
+        .route-item.selected:hover {
+            background: #2ecc71;
+            border-left-color: #27ae60;
+        }
+
+        .route-name {
+            font-weight: 600;
+            margin-bottom: 5px;
+            font-size: 14px;
+        }
+
+        .route-info {
+            font-size: 11px;
+            color: #ecf0f1;
+            opacity: 0.8;
+        }
+
+        .route-info span {
+            margin-right: 10px;
+        }
+
+        .route-countries {
+            margin-top: 8px;
+            font-size: 18px;
+            line-height: 1.2;
+        }
+
+        .route-countries-inline {
+            margin-left: 8px;
+            font-size: 14px;
+        }
+
+        .route-actions {
+            display: flex;
+            justify-content: flex-end;
+            margin-top: 8px;
+            gap: 5px;
+        }
+
+        .download-btn {
+            padding: 4px 8px;
+            background: #34495e;
+            border: 1px solid #2c3e50;
+            border-radius: 3px;
+            color: #ecf0f1;
+            cursor: pointer;
+            font-size: 11px;
+            transition: all 0.2s ease;
+            text-decoration: none;
+            display: inline-block;
+        }
+
+        .download-btn:hover {
+            background: #3498db;
+            border-color: #2980b9;
+        }
+
+        #map {
+            flex: 1;
+            height: 100vh;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 20px;
+            color: #bdc3c7;
+        }
+
+        #upload-area {
+            margin-top: 10px;
+            padding: 10px;
+            background: #34495e;
+            border-radius: 5px;
+            border: 2px dashed #2c3e50;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        #upload-area:hover {
+            border-color: #3498db;
+            background: #3d566e;
+        }
+
+        #upload-area.dragover {
+            border-color: #27ae60;
+            background: #2d4a3e;
+        }
+
+        #upload-area.uploading {
+            opacity: 0.7;
+            cursor: not-allowed;
+            pointer-events: none;
+        }
+
+        #upload-area.uploading .upload-text {
+            display: none;
+        }
+
+        #upload-area.uploading .upload-spinner {
+            display: block;
+        }
+
+        .upload-spinner {
+            display: none;
+        }
+
+        .spinner {
+            border: 3px solid #2c3e50;
+            border-top: 3px solid #3498db;
+            border-radius: 50%;
+            width: 24px;
+            height: 24px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 8px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        #file-input {
+            display: none;
+        }
+
+        .upload-btn {
+            padding: 8px 15px;
+            background: #3498db;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 12px;
+            transition: background 0.3s ease;
+        }
+
+        .upload-btn:hover {
+            background: #2980b9;
+        }
+
+        .notification {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: #e67e22;
+            color: white;
+            padding: 15px 20px;
+            border-radius: 5px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+            z-index: 10000;
+            max-width: 400px;
+            animation: slideIn 0.3s ease;
+        }
+
+        .notification.warning {
+            background: #e67e22;
+        }
+
+        .notification.success {
+            background: #27ae60;
+        }
+
+        .notification.error {
+            background: #e74c3c;
+        }
+
+        @keyframes slideIn {
+            from {
+                transform: translateX(100%);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+
+        .route-item.in-memory::after {
+            content: " 💾";
+            font-size: 10px;
+            opacity: 0.7;
+        }
+    </style>
+</head>
+<body>
+    <div id="container">
+        <div id="sidebar">
+            <div id="sidebar-header">
+                <h1>🗺️ Routes Explorer</h1>
+                <p>Hover over routes to highlight</p>
+                <div id="search-container" style="margin-top: 10px; margin-bottom: 10px; display: flex; align-items: center; background: #34495e; border: 1px solid #2c3e50; border-radius: 4px; padding: 0 8px;">
+                    <span style="color: #ecf0f1; font-size: 14px; margin-right: 6px;">🔍</span>
+                    <input type="text" id="search-input" placeholder="Search routes..." 
+                           style="flex: 1; padding: 8px 0; background: transparent; border: none; color: #ecf0f1; font-size: 12px; outline: none;"
+                           oninput="filterRoutes(this.value)">
+                </div>
+                <div id="sort-buttons">
+                    <button class="sort-btn active" data-sort="name" data-base-text="A-Z" onclick="sortRoutes('name')" title="Sort by name">A-Z ↑</button>
+                    <button class="sort-btn" data-sort="distance" data-base-text="📏" onclick="sortRoutes('distance')" title="Sort by distance">📏</button>
+                    <button class="sort-btn" data-sort="elevation" data-base-text="⛰️" onclick="sortRoutes('elevation')" title="Sort by elevation">⛰️</button>
+                    <button class="sort-btn" id="country-filter-toggle" onclick="toggleCountryFilterView()" title="Filter by country">🌍</button>
+                </div>
+                <div id="country-filter-container">
+                    <div style="font-size: 11px; color: #bdc3c7; margin-bottom: 5px;">🌍 Filter by Country</div>
+                    <div id="country-filter">
+                        <div class="loading" style="font-size: 10px; color: #95a5a6;">Loading countries...</div>
+                    </div>
+                </div>
+                <div id="upload-area" onclick="document.getElementById('file-input').click()">
+                    <input type="file" id="file-input" accept=".gpx" multiple onchange="handleFileUpload(event)">
+                    <div class="upload-spinner">
+                        <div class="spinner"></div>
+                        <div style="font-size: 11px; color: #bdc3c7;">Uploading...</div>
+                    </div>
+                    <div class="upload-text">
+                        <div style="font-size: 11px; color: #bdc3c7; margin-bottom: 5px;">📤 Upload GPX</div>
+                        <div style="font-size: 10px; color: #95a5a6;">Click or drag & drop</div>
+                    </div>
+                </div>
+            </div>
+            <div id="routes-list">
+                <div class="loading">Loading routes...</div>
+            </div>
+        </div>
+        <div id="map"></div>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        // Initialize map
+        const map = L.map('map').setView([51.505, -0.09], 2);
+        
+        // Add OpenStreetMap tiles
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '© OpenStreetMap contributors',
+            maxZoom: 19
+        }).addTo(map);
+
+        let routes = [];
+        let allRoutes = [];  // Store all routes (unfiltered)
+        let routeLayers = {};
+        let bounds = [];
+        let selectedRoute = null;  // Track currently selected route
+        let currentSort = null;  // Current sort order (null initially to allow first sort)
+        let searchTerm = '';  // Current search term
+        let selectedCountries = new Set();  // Set of selected country codes
+        let sortDirections = {
+            'name': 'asc',      // A-Z by default
+            'distance': 'desc', // High to low by default
+            'elevation': 'desc' // High to low by default
+        };
+        
+        // Country code to flag mapping (matching backend)
+        const COUNTRY_FLAGS = {
+            'AD': '🇦🇩', 'AE': '🇦🇪', 'AF': '🇦🇫', 'AG': '🇦🇬', 'AI': '🇦🇮', 'AL': '🇦🇱', 'AM': '🇦🇲',
+            'AO': '🇦🇴', 'AQ': '🇦🇶', 'AR': '🇦🇷', 'AS': '🇦🇸', 'AT': '🇦🇹', 'AU': '🇦🇺', 'AW': '🇦🇼',
+            'AX': '🇦🇽', 'AZ': '🇦🇿', 'BA': '🇧🇦', 'BB': '🇧🇧', 'BD': '🇧🇩', 'BE': '🇧🇪', 'BF': '🇧🇫',
+            'BG': '🇧🇬', 'BH': '🇧🇭', 'BI': '🇧🇮', 'BJ': '🇧🇯', 'BL': '🇧🇱', 'BM': '🇧🇲', 'BN': '🇧🇳',
+            'BO': '🇧🇴', 'BQ': '🇧🇶', 'BR': '🇧🇷', 'BS': '🇧🇸', 'BT': '🇧🇹', 'BV': '🇧🇻', 'BW': '🇧🇼',
+            'BY': '🇧🇾', 'BZ': '🇧🇿', 'CA': '🇨🇦', 'CC': '🇨🇨', 'CD': '🇨🇩', 'CF': '🇨🇫', 'CG': '🇨🇬',
+            'CH': '🇨🇭', 'CI': '🇨🇮', 'CK': '🇨🇰', 'CL': '🇨🇱', 'CM': '🇨🇲', 'CN': '🇨🇳', 'CO': '🇨🇴',
+            'CR': '🇨🇷', 'CU': '🇨🇺', 'CV': '🇨🇻', 'CW': '🇨🇼', 'CX': '🇨🇽', 'CY': '🇨🇾', 'CZ': '🇨🇿',
+            'DE': '🇩🇪', 'DJ': '🇩🇯', 'DK': '🇩🇰', 'DM': '🇩🇲', 'DO': '🇩🇴', 'DZ': '🇩🇿', 'EC': '🇪🇨',
+            'EE': '🇪🇪', 'EG': '🇪🇬', 'EH': '🇪🇭', 'ER': '🇪🇷', 'ES': '🇪🇸', 'ET': '🇪🇹', 'FI': '🇫🇮',
+            'FJ': '🇫🇯', 'FK': '🇫🇰', 'FM': '🇫🇲', 'FO': '🇫🇴', 'FR': '🇫🇷', 'GA': '🇬🇦', 'GB': '🇬🇧',
+            'GD': '🇬🇩', 'GE': '🇬🇪', 'GF': '🇬🇫', 'GG': '🇬🇬', 'GH': '🇬🇭', 'GI': '🇬🇮', 'GL': '🇬🇱',
+            'GM': '🇬🇲', 'GN': '🇬🇳', 'GP': '🇬🇵', 'GQ': '🇬🇶', 'GR': '🇬🇷', 'GS': '🇬🇸', 'GT': '🇬🇹',
+            'GU': '🇬🇺', 'GW': '🇬🇼', 'GY': '🇬🇾', 'HK': '🇭🇰', 'HM': '🇭🇲', 'HN': '🇭🇳', 'HR': '🇭🇷',
+            'HT': '🇭🇹', 'HU': '🇭🇺', 'ID': '🇮🇩', 'IE': '🇮🇪', 'IL': '🇮🇱', 'IM': '🇮🇲', 'IN': '🇮🇳',
+            'IO': '🇮🇴', 'IQ': '🇮🇶', 'IR': '🇮🇷', 'IS': '🇮🇸', 'IT': '🇮🇹', 'JE': '🇯🇪', 'JM': '🇯🇲',
+            'JO': '🇯🇴', 'JP': '🇯🇵', 'KE': '🇰🇪', 'KG': '🇰🇬', 'KH': '🇰🇭', 'KI': '🇰🇮', 'KM': '🇰🇲',
+            'KN': '🇰🇳', 'KP': '🇰🇵', 'KR': '🇰🇷', 'KW': '🇰🇼', 'KY': '🇰🇾', 'KZ': '🇰🇿', 'LA': '🇱🇦',
+            'LB': '🇱🇧', 'LC': '🇱🇨', 'LI': '🇱🇮', 'LK': '🇱🇰', 'LR': '🇱🇷', 'LS': '🇱🇸', 'LT': '🇱🇹',
+            'LU': '🇱🇺', 'LV': '🇱🇻', 'LY': '🇱🇾', 'MA': '🇲🇦', 'MC': '🇲🇨', 'MD': '🇲🇩', 'ME': '🇲🇪',
+            'MF': '🇲🇫', 'MG': '🇲🇬', 'MH': '🇲🇭', 'MK': '🇲🇰', 'ML': '🇲🇱', 'MM': '🇲🇲', 'MN': '🇲🇳',
+            'MO': '🇲🇴', 'MP': '🇲🇵', 'MQ': '🇲🇶', 'MR': '🇲🇷', 'MS': '🇲🇸', 'MT': '🇲🇹', 'MU': '🇲🇺',
+            'MV': '🇲🇻', 'MW': '🇲🇼', 'MX': '🇲🇽', 'MY': '🇲🇾', 'MZ': '🇲🇿', 'NA': '🇳🇦', 'NC': '🇳🇨',
+            'NE': '🇳🇪', 'NF': '🇳🇫', 'NG': '🇳🇬', 'NI': '🇳🇮', 'NL': '🇳🇱', 'NO': '🇳🇴', 'NP': '🇳🇵',
+            'NR': '🇳🇷', 'NU': '🇳🇺', 'NZ': '🇳🇿', 'OM': '🇴🇲', 'PA': '🇵🇦', 'PE': '🇵🇪', 'PF': '🇵🇫',
+            'PG': '🇵🇬', 'PH': '🇵🇭', 'PK': '🇵🇰', 'PL': '🇵🇱', 'PM': '🇵🇲', 'PN': '🇵🇳', 'PR': '🇵🇷',
+            'PS': '🇵🇸', 'PT': '🇵🇹', 'PW': '🇵🇼', 'PY': '🇵🇾', 'QA': '🇶🇦', 'RE': '🇷🇪', 'RO': '🇷🇴',
+            'RS': '🇷🇸', 'RU': '🇷🇺', 'RW': '🇷🇼', 'SA': '🇸🇦', 'SB': '🇸🇧', 'SC': '🇸🇨', 'SD': '🇸🇩',
+            'SE': '🇸🇪', 'SG': '🇸🇬', 'SH': '🇸🇭', 'SI': '🇸🇮', 'SJ': '🇸🇯', 'SK': '🇸🇰', 'SL': '🇸🇱',
+            'SM': '🇸🇲', 'SN': '🇸🇳', 'SO': '🇸🇴', 'SR': '🇸🇷', 'SS': '🇸🇸', 'ST': '🇸🇹', 'SV': '🇸🇻',
+            'SX': '🇸🇽', 'SY': '🇸🇾', 'SZ': '🇸🇿', 'TC': '🇹🇨', 'TD': '🇹🇩', 'TF': '🇹🇫', 'TG': '🇹🇬',
+            'TH': '🇹🇭', 'TJ': '🇹🇯', 'TK': '🇹🇰', 'TL': '🇹🇱', 'TM': '🇹🇲', 'TN': '🇹🇳', 'TO': '🇹🇴',
+            'TR': '🇹🇷', 'TT': '🇹🇹', 'TV': '🇹🇻', 'TW': '🇹🇼', 'TZ': '🇹🇿', 'UA': '🇺🇦', 'UG': '🇺🇬',
+            'UM': '🇺🇲', 'US': '🇺🇸', 'UY': '🇺🇾', 'UZ': '🇺🇿', 'VA': '🇻🇦', 'VC': '🇻🇨', 'VE': '🇻🇪',
+            'VG': '🇻🇬', 'VI': '🇻🇮', 'VN': '🇻🇳', 'VU': '🇻🇺', 'WF': '🇼🇫', 'WS': '🇼🇸', 'YE': '🇾🇪',
+            'YT': '🇾🇹', 'ZA': '🇿🇦', 'ZM': '🇿🇲', 'ZW': '🇿🇼'
+        };
+
+        // Fetch routes from API
+        async function loadRoutes() {
+            try {
+                const response = await fetch('/api/routes');
+                const data = await response.json();
+                allRoutes = data.routes || [];
+                
+                if (allRoutes.length === 0) {
+                    document.getElementById('routes-list').innerHTML = 
+                        '<div class="loading">No routes found. Add GPX files to the routes folder.</div>';
+                    return;
+                }
+
+                // Build country filter
+                buildCountryFilter();
+                
+                // Update country filter button state
+                updateCountryFilterButtonState();
+                
+                // Apply search filter and sort
+                filterRoutes(searchTerm);
+                sortRoutes('name', false);
+                displayRoutes();
+                // Clear existing layers before plotting
+                Object.values(routeLayers).forEach(layer => map.removeLayer(layer));
+                routeLayers = {};
+                bounds = [];
+                plotRoutes();
+            } catch (error) {
+                console.error('Error loading routes:', error);
+                document.getElementById('routes-list').innerHTML = 
+                    '<div class="loading">Error loading routes</div>';
+            }
+        }
+
+        // Build country filter UI
+        function buildCountryFilter() {
+            // Extract all unique countries from routes
+            const countrySet = new Set();
+            allRoutes.forEach(route => {
+                if (route.countries && route.countries.length > 0) {
+                    route.countries.forEach(cc => countrySet.add(cc));
+                }
+            });
+            
+            const countries = Array.from(countrySet).sort();
+            const filterContainer = document.getElementById('country-filter');
+            
+            if (countries.length === 0) {
+                filterContainer.innerHTML = '<div style="font-size: 10px; color: #95a5a6; padding: 5px;">No countries detected</div>';
+                return;
+            }
+            
+            filterContainer.innerHTML = countries.map(cc => {
+                const flag = COUNTRY_FLAGS[cc] || '🏳️';
+                const isSelected = selectedCountries.has(cc);
+                return `
+                    <label>
+                        <input type="checkbox" value="${cc}" ${isSelected ? 'checked' : ''} 
+                               onchange="toggleCountryFilter('${cc}', this.checked)">
+                        <span>${flag} ${cc}</span>
+                    </label>
+                `;
+            }).join('');
+        }
+        
+        // Update country filter button active state
+        function updateCountryFilterButtonState() {
+            const toggleButton = document.getElementById('country-filter-toggle');
+            if (!toggleButton) return;  // Button might not exist yet
+            
+            // Button is active if at least one country is selected
+            if (selectedCountries.size > 0) {
+                toggleButton.classList.add('active');
+            } else {
+                toggleButton.classList.remove('active');
+            }
+        }
+        
+        // Toggle country filter view (show/hide the filter panel)
+        function toggleCountryFilterView() {
+            const filterContainer = document.getElementById('country-filter-container');
+            
+            if (filterContainer.classList.contains('visible')) {
+                filterContainer.classList.remove('visible');
+            } else {
+                filterContainer.classList.add('visible');
+            }
+            
+            // Update button state (will be active if countries are selected)
+            updateCountryFilterButtonState();
+        }
+        
+        // Toggle individual country filter checkbox
+        function toggleCountryFilter(countryCode, isSelected) {
+            if (isSelected) {
+                selectedCountries.add(countryCode);
+            } else {
+                selectedCountries.delete(countryCode);
+            }
+            
+            // Update button state
+            updateCountryFilterButtonState();
+            
+            // Re-apply filters
+            filterRoutes(searchTerm);
+        }
+        
+        // Filter routes by search term and selected countries
+        function filterRoutes(term) {
+            searchTerm = (term || '').toLowerCase().trim();
+            // Filter the already-sorted allRoutes to maintain sort order
+            routes = allRoutes.filter(route => {
+                // Filter by search term
+                const matchesSearch = route.name.toLowerCase().includes(searchTerm);
+                
+                // Filter by countries (show route if it has ANY selected country, or if no countries selected)
+                const matchesCountry = selectedCountries.size === 0 || 
+                    (route.countries && route.countries.some(cc => selectedCountries.has(cc)));
+                
+                return matchesSearch && matchesCountry;
+            });
+            // Don't re-sort - just use the filtered results in their current order
+            displayRoutes();
+        }
+
+        // Sort routes by specified criteria
+        function sortRoutes(sortBy, updateDisplay = true) {
+            // Close country filter panel if open
+            const filterContainer = document.getElementById('country-filter-container');
+            if (filterContainer && filterContainer.classList.contains('visible')) {
+                filterContainer.classList.remove('visible');
+            }
+            
+            // Toggle direction if clicking the same sort button
+            if (currentSort === sortBy) {
+                sortDirections[sortBy] = sortDirections[sortBy] === 'asc' ? 'desc' : 'asc';
+            } else {
+                currentSort = sortBy;
+            }
+            
+            const direction = sortDirections[sortBy];
+            const isAscending = direction === 'asc';
+            
+            // Update active button and direction indicator
+            // Only update buttons that have a data-sort attribute (exclude country filter toggle)
+            document.querySelectorAll('.sort-btn[data-sort]').forEach(btn => {
+                btn.classList.remove('active');
+                const btnSort = btn.getAttribute('data-sort');
+                if (btnSort === sortBy) {
+                    btn.classList.add('active');
+                    // Update button text with direction indicator
+                    const baseText = btn.getAttribute('data-base-text') || btn.textContent.replace(/[↑↓]/g, '').trim();
+                    btn.setAttribute('data-base-text', baseText);
+                    const indicator = isAscending ? ' ↑' : ' ↓';
+                    btn.textContent = baseText + indicator;
+                } else {
+                    // Remove indicator from inactive buttons
+                    const baseText = btn.getAttribute('data-base-text') || btn.textContent.replace(/[↑↓]/g, '').trim();
+                    btn.setAttribute('data-base-text', baseText);
+                    btn.textContent = baseText;
+                }
+            });
+            
+            // Sort allRoutes (the master list) so filtering maintains order
+            allRoutes.sort((a, b) => {
+                let result = 0;
+                switch(sortBy) {
+                    case 'name':
+                        result = a.name.localeCompare(b.name);
+                        break;
+                    case 'distance':
+                        result = (a.distance || 0) - (b.distance || 0);
+                        break;
+                    case 'elevation':
+                        result = (a.elevation_gain || 0) - (b.elevation_gain || 0);
+                        break;
+                    default:
+                        result = 0;
+                }
+                
+                // If primary sort values are equal, use filename as secondary sort for stability
+                if (result === 0) {
+                    result = (a.filename || '').localeCompare(b.filename || '');
+                }
+                
+                // Reverse if descending
+                return isAscending ? result : -result;
+            });
+            
+            // Re-apply filter to maintain filtered results in sorted order
+            filterRoutes(searchTerm);
+            
+            // Update country filter button state to ensure it stays active if countries are selected
+            updateCountryFilterButtonState();
+            
+            if (updateDisplay) {
+                displayRoutes();
+            }
+        }
+
+        // Escape string for use in JavaScript strings (escapes apostrophes and backslashes)
+        function escapeJs(str) {
+            if (!str) return '';
+            return String(str)
+                .replace(/\\/g, '\\\\')
+                .replace(/'/g, "\\'")
+                .replace(/"/g, '\\"');
+        }
+
+        // Display routes in sidebar
+        function displayRoutes() {
+            const routesList = document.getElementById('routes-list');
+            routesList.innerHTML = routes.map(route => {
+                const escapedFilename = escapeJs(route.filename);
+                return `
+                <div class="route-item ${selectedRoute === route.filename ? 'selected' : ''} ${route.in_memory ? 'in-memory' : ''}" 
+                     data-filename="${route.filename}"
+                     onmouseenter="highlightRoute('${escapedFilename}', true)"
+                     onmouseleave="unhighlightRoute('${escapedFilename}')"
+                     onclick="selectRoute('${escapedFilename}')">
+                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                        <div class="route-name" style="flex: 1;">${route.name}</div>
+                        <button class="download-btn" onclick="event.stopPropagation(); downloadGPX('${escapedFilename}')" title="Download GPX">⬇️</button>
+                    </div>
+                    <div class="route-info">
+                        ${(route.distance || 0) === 0 ? 
+                            '<span style="color: #e74c3c; font-weight: 600;">⚠️ Invalid route (0 km)</span>' : 
+                            `<span>📏 ${Math.round(route.distance || 0)} km</span>`
+                        }
+                        ${route.elevation_gain > 0 ? `<span>⛰️ +${Math.round(route.elevation_gain)} m</span>` : ''}
+                        ${route.country_flags && route.country_flags.length > 0 ? `<span class="route-countries-inline">${route.country_flags.join(' ')}</span>` : ''}
+                    </div>
+                </div>
+            `;
+            }).join('');
+        }
+
+        // Show notification
+        function showNotification(message, type = 'warning') {
+            const notification = document.createElement('div');
+            notification.className = `notification ${type}`;
+            notification.textContent = message;
+            document.body.appendChild(notification);
+            
+            setTimeout(() => {
+                notification.style.animation = 'slideIn 0.3s ease reverse';
+                setTimeout(() => notification.remove(), 300);
+            }, 5000);
+        }
+
+        // Handle file upload
+        async function handleFileUpload(event) {
+            const files = Array.from(event.target.files || []);
+            if (files.length === 0) return;
+            
+            // Filter to only GPX files
+            const gpxFiles = files.filter(file => file.name.toLowerCase().endsWith('.gpx'));
+            const invalidFiles = files.filter(file => !file.name.toLowerCase().endsWith('.gpx'));
+            
+            if (invalidFiles.length > 0) {
+                showNotification(`${invalidFiles.length} file(s) skipped (not GPX files)`, 'warning');
+            }
+            
+            if (gpxFiles.length === 0) {
+                showNotification('Please upload GPX files', 'error');
+                event.target.value = '';
+                return;
+            }
+            
+            // Show spinner
+            const uploadArea = document.getElementById('upload-area');
+            uploadArea.classList.add('uploading');
+            
+            // Upload all files
+            const formData = new FormData();
+            gpxFiles.forEach(file => {
+                formData.append('files', file);
+            });
+            
+            try {
+                const response = await fetch('/api/upload', {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok) {
+                    const successCount = data.results.filter(r => r.success).length;
+                    const failCount = data.results.length - successCount;
+                    
+                    if (successCount > 0) {
+                        const message = failCount > 0 
+                            ? `${successCount} file(s) uploaded successfully, ${failCount} failed`
+                            : `${successCount} file(s) uploaded successfully`;
+                        showNotification(message, failCount > 0 ? 'warning' : 'success');
+                    }
+                    
+                    if (failCount > 0) {
+                        const errors = data.results
+                            .filter(r => !r.success)
+                            .map(r => r.filename + ': ' + (r.error || 'Unknown error'))
+                            .join('; ');
+                        console.error('Upload errors:', errors);
+                    }
+                    
+                    // Reload routes
+                    await loadRoutes();
+                } else {
+                    showNotification(data.error || 'Upload failed', 'error');
+                }
+            } catch (error) {
+                showNotification('Upload failed: ' + error.message, 'error');
+            } finally {
+                // Hide spinner
+                uploadArea.classList.remove('uploading');
+                // Reset file input
+                event.target.value = '';
+            }
+        }
+
+        // Setup drag and drop
+        function setupDragAndDrop() {
+            const uploadArea = document.getElementById('upload-area');
+            
+            uploadArea.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                uploadArea.classList.add('dragover');
+            });
+            
+            uploadArea.addEventListener('dragleave', () => {
+                uploadArea.classList.remove('dragover');
+            });
+            
+            uploadArea.addEventListener('drop', (e) => {
+                e.preventDefault();
+                uploadArea.classList.remove('dragover');
+                
+                const files = e.dataTransfer.files;
+                if (files.length > 0) {
+                    const fileInput = document.getElementById('file-input');
+                    // Create a new FileList-like object for multiple files
+                    const dataTransfer = new DataTransfer();
+                    Array.from(files).forEach(file => dataTransfer.items.add(file));
+                    fileInput.files = dataTransfer.files;
+                    handleFileUpload({ target: fileInput });
+                }
+            });
+        }
+
+        // Check upload status on load
+        async function checkUploadStatus() {
+            try {
+                const response = await fetch('/api/upload-status');
+                const data = await response.json();
+                
+                if (data.in_memory_files_count > 0) {
+                    showNotification(
+                        `${data.in_memory_files_count} file(s) stored in memory. Files will be lost on server restart.`,
+                        'warning'
+                    );
+                }
+            } catch (error) {
+                console.error('Failed to check upload status:', error);
+            }
+        }
+
+        // Download GPX file
+        function downloadGPX(filename) {
+            const url = `/api/download/${encodeURIComponent(filename)}`;
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = filename;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        // Plot all routes on map
+        function plotRoutes() {
+            routes.forEach(route => {
+                if (route.points && route.points.length > 0) {
+                    const latlngs = route.points.map(p => [p.lat, p.lon]);
+                    
+                    // Create polyline
+                    const polyline = L.polyline(latlngs, {
+                        color: '#3498db',
+                        weight: 3,
+                        opacity: 0.7
+                    }).addTo(map);
+
+                    // Add hover events to polyline
+                    polyline.on('mouseover', function() {
+                        highlightRoute(route.filename);
+                        map.getContainer().style.cursor = 'pointer';
+                    });
+                    
+                    polyline.on('mouseout', function() {
+                        unhighlightRoute(route.filename);
+                        map.getContainer().style.cursor = '';
+                    });
+                    
+                    // Add click event to scroll to route in sidebar
+                    polyline.on('click', function() {
+                        scrollToRoute(route.filename);
+                    });
+
+                    routeLayers[route.filename] = polyline;
+                    
+                    // Add to bounds for auto-fit
+                    latlngs.forEach(ll => bounds.push(ll));
+                }
+            });
+
+            // Fit map to show all routes
+            if (bounds.length > 0) {
+                map.fitBounds(bounds, { padding: [50, 50] });
+            }
+        }
+
+        // Highlight route on hover
+        function highlightRoute(filename, shouldZoom = false) {
+            const routeItem = document.querySelector(`[data-filename="${filename}"]`);
+            if (routeItem && !routeItem.classList.contains('selected')) {
+                routeItem.classList.add('highlighted');
+            }
+
+            const layer = routeLayers[filename];
+            if (layer) {
+                // Don't change style if it's selected (selected routes have different style)
+                if (selectedRoute !== filename) {
+                    layer.setStyle({
+                        color: '#e74c3c',
+                        weight: 5,
+                        opacity: 1
+                    });
+                }
+                // Only zoom when hovering over sidebar, not route line
+                if (shouldZoom) {
+                    map.fitBounds(layer.getBounds(), { padding: [100, 100], maxZoom: 15 });
+                }
+            }
+        }
+
+        // Unhighlight route
+        function unhighlightRoute(filename) {
+            const routeItem = document.querySelector(`[data-filename="${filename}"]`);
+            if (routeItem && !routeItem.classList.contains('selected')) {
+                routeItem.classList.remove('highlighted');
+            }
+
+            const layer = routeLayers[filename];
+            if (layer && selectedRoute !== filename) {
+                layer.setStyle({
+                    color: '#3498db',
+                    weight: 3,
+                    opacity: 0.7
+                });
+            }
+        }
+
+        // Select a route (persistent selection)
+        function selectRoute(filename) {
+            // Remove selected state from previous route
+            if (selectedRoute) {
+                const prevItem = document.querySelector(`[data-filename="${selectedRoute}"]`);
+                if (prevItem) {
+                    prevItem.classList.remove('selected');
+                }
+                const prevLayer = routeLayers[selectedRoute];
+                if (prevLayer) {
+                    prevLayer.setStyle({
+                        color: '#3498db',
+                        weight: 3,
+                        opacity: 0.7
+                    });
+                }
+            }
+
+            // Set new selected route
+            selectedRoute = filename;
+            
+            const routeItem = document.querySelector(`[data-filename="${filename}"]`);
+            if (routeItem) {
+                routeItem.classList.add('selected');
+                routeItem.classList.remove('highlighted');
+                
+                // Scroll to the route item in sidebar
+                const sidebar = document.getElementById('routes-list');
+                const sidebarRect = sidebar.getBoundingClientRect();
+                const itemRect = routeItem.getBoundingClientRect();
+                
+                // Check if item is visible in viewport
+                const isVisible = (
+                    itemRect.top >= sidebarRect.top &&
+                    itemRect.bottom <= sidebarRect.bottom
+                );
+                
+                // Only scroll if item is not fully visible
+                if (!isVisible) {
+                    // Calculate scroll position to center the item in the sidebar
+                    const scrollTop = sidebar.scrollTop + itemRect.top - sidebarRect.top - (sidebarRect.height / 2) + (itemRect.height / 2);
+                    
+                    sidebar.scrollTo({
+                        top: scrollTop,
+                        behavior: 'smooth'
+                    });
+                }
+            }
+
+            const layer = routeLayers[filename];
+            if (layer) {
+                layer.setStyle({
+                    color: '#27ae60',
+                    weight: 5,
+                    opacity: 1
+                });
+            }
+        }
+
+        // Scroll to route in sidebar
+        function scrollToRoute(filename) {
+            const routeItem = document.querySelector(`[data-filename="${filename}"]`);
+            if (routeItem) {
+                // Select the route (this will highlight it and set it as selected)
+                selectRoute(filename);
+                
+                // Scroll to the route item in sidebar
+                const sidebar = document.getElementById('routes-list');
+                const sidebarRect = sidebar.getBoundingClientRect();
+                const itemRect = routeItem.getBoundingClientRect();
+                
+                // Calculate scroll position to center the item in the sidebar
+                const scrollTop = sidebar.scrollTop + itemRect.top - sidebarRect.top - (sidebarRect.height / 2) + (itemRect.height / 2);
+                
+                sidebar.scrollTo({
+                    top: scrollTop,
+                    behavior: 'smooth'
+                });
+            }
+        }
+
+        // Initialize on page load
+        window.addEventListener('DOMContentLoaded', () => {
+            // Setup drag and drop
+            setupDragAndDrop();
+            
+            // Check upload status
+            checkUploadStatus();
+        });
+        
+        // Load routes on page load
+        loadRoutes();
+    </script>
+</body>
+</html>
